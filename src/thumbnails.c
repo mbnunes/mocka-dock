@@ -33,7 +33,7 @@
 /* Fixed delays, in milliseconds (SPEC section 8). */
 #define SHOW_DELAY 400
 #define HIDE_DELAY 300
-/* Smooth fade-in duration for thumbnails, in microseconds. */
+/* Smooth fade-in and fade-out duration for thumbnails, in microseconds. */
 #define FADE_DURATION 140000
 
 /* Size of a window's preview, shrunk when many windows must fit. */
@@ -76,6 +76,7 @@ struct _MockaThumbnails
   guint hide_id;
   gboolean smooth_transitions;
   guint fade_tick_id;
+  gboolean fading_out;
   gint64 fade_start;
 
   /* Live updates while the popup shows. */
@@ -161,6 +162,7 @@ stop_fade (MockaThumbnails *self)
       self->fade_tick_id = 0;
     }
   self->fade_start = 0;
+  self->fading_out = FALSE;
 }
 
 static gboolean
@@ -174,6 +176,22 @@ on_fade_tick (GtkWidget *widget, GdkFrameClock *clock, gpointer user_data)
     self->fade_start = now;
 
   progress = (gdouble)(now - self->fade_start) / FADE_DURATION;
+  if (self->fading_out)
+    {
+      if (progress >= 1.0)
+        {
+          self->fade_tick_id = 0;
+          self->fade_start = 0;
+          self->fading_out = FALSE;
+          gtk_widget_hide (widget);
+          gtk_widget_set_opacity (widget, 1.0);
+          return G_SOURCE_REMOVE;
+        }
+
+      gtk_widget_set_opacity (widget, (1.0 - progress) * (1.0 - progress));
+      return G_SOURCE_CONTINUE;
+    }
+
   if (progress >= 1.0)
     {
       gtk_widget_set_opacity (widget, 1.0);
@@ -342,8 +360,17 @@ mocka_thumbnails_hide (MockaThumbnails *self)
   cancel_timers (self);
   stop_fade (self);
   clear_watches (self);
-  gtk_widget_hide (self->popup);
-  gtk_widget_set_opacity (self->popup, 1.0);
+  if (self->smooth_transitions && gtk_widget_get_visible (self->popup))
+    {
+      /* Fade out; the tick callback hides the popup when it ends. */
+      self->fading_out = TRUE;
+      self->fade_tick_id = gtk_widget_add_tick_callback (self->popup, on_fade_tick, self, NULL);
+    }
+  else
+    {
+      gtk_widget_hide (self->popup);
+      gtk_widget_set_opacity (self->popup, 1.0);
+    }
   set_app (self, NULL);
   set_button (self, NULL);
 }
@@ -836,9 +863,15 @@ mocka_thumbnails_set_smooth_transitions (MockaThumbnails *self, gboolean enabled
   self->smooth_transitions = enabled;
   if (!enabled)
     {
+      gboolean was_fading_out = self->fading_out;
+
       stop_fade (self);
       if (self->popup != NULL)
-        gtk_widget_set_opacity (self->popup, 1.0);
+        {
+          if (was_fading_out)
+            gtk_widget_hide (self->popup);
+          gtk_widget_set_opacity (self->popup, 1.0);
+        }
     }
 }
 

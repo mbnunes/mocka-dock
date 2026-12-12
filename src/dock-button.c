@@ -271,17 +271,14 @@ static gdouble
 target_scale (MockaDockButton *self)
 {
   gdouble zoom;
-  gdouble max_scale;
 
-  if (!self->hover_zoom)
+  /* Idle icons always stay at their natural size. */
+  if (!self->hover_zoom || !self->hovered)
     return 1.0;
 
-  max_scale = max_hover_scale (self);
-  if (self->hovered)
-    return max_scale;
-
+  /* Hovered icons magnify, capped by the space the button can hold. */
   zoom = CLAMP (self->hover_zoom_scale, 1.05, 1.60);
-  return max_scale / zoom;
+  return MIN (zoom, max_hover_scale (self));
 }
 
 static gboolean

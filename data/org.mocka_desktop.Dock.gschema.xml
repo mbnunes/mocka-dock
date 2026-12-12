@@ -36,9 +36,9 @@
       <description>How running applications are marked: bar, dots, or none.</description>
     </key>
     <key name="indicator-per-window" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>One indicator mark per window</summary>
-      <description>Show one mark per open window, up to three.</description>
+      <description>Show one mark per open window, up to four.</description>
     </key>
     <key name="icon-spacing" type="i">
       <range min="0" max="32"/>
