@@ -388,8 +388,23 @@ draw_indicators (MockaDockButton *self, cairo_t *cr, const GdkRGBA *color, guint
       gdouble diameter = radius * 2.0;
       gdouble gap = MAX (3.0, radius * 1.5);
       gdouble total = (gdouble)marks * diameter + (gdouble)(marks - 1U) * gap;
-      gdouble start = ((gdouble)span - total) / 2.0 + radius;
-      gdouble edge_offset = radius + 2.0;
+      gdouble avail = MAX ((gdouble)span - 4.0, 1.0);
+      gdouble start;
+      gdouble edge_offset;
+
+      /* Shrink dots and gaps together so the row fits inside the edge. */
+      if (total > avail)
+        {
+          gdouble factor = avail / total;
+
+          radius *= factor;
+          diameter *= factor;
+          gap *= factor;
+          total = avail;
+        }
+
+      start = ((gdouble)span - total) / 2.0 + radius;
+      edge_offset = radius + 2.0;
 
       for (i = 0; i < marks; i++)
         {
